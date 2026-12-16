@@ -1,0 +1,31 @@
+{
+  "name": "phone-remote",
+  "version": "1.1.0",
+  "description": "Use your phone as a wireless mouse and keyboard for your PC or laptop",
+  "author": "Phone Remote <noreply@example.com>",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "@nut-tree-fork/nut-js": "^4.2.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^31.7.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.phoneremote.desktop",
+    "productName": "Phone Remote",
+    "files": ["electron-main.js", "preload.js", "server.js", "desk/**/*", "public/**/*", "build/icon.png"],
+    "asarUnpack": ["node_modules/@nut-tree-fork/**/*"],
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg", "category": "public.app-category.utilities" },
+    "linux": { "target": "AppImage", "category": "Utility" }
+  }
+}

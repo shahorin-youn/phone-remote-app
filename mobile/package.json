@@ -1,0 +1,8 @@
+{
+  "name": "phone-remote-mobile",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": { "prep": "node prep.js", "sync": "node prep.js && cap sync android" },
+  "dependencies": { "@capacitor/android": "^6.1.2", "@capacitor/core": "^6.1.2" },
+  "devDependencies": { "@capacitor/cli": "^6.1.2" }
+}

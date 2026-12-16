@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Phone Remote</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+:root{--bg:#14171c;--panel:#1d2128;--line:#2b313b;--text:#eef1f5;--dim:#8f98a6;--accent:#7ee0c3;--ink:#0b2a22}
+@media (prefers-color-scheme: light){:root{--bg:#eef1f5;--panel:#fff;--line:#d5dae2;--text:#14171c;--dim:#5b6472;--accent:#0f8f70;--ink:#fff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,"Segoe UI",sans-serif;padding:22px;display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center}
+h1{margin:0;font-size:22px}p{margin:0;color:var(--dim)}
+#qr{width:200px;height:200px;border-radius:16px;background:#fff;padding:8px}
+.box{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+.big{font:600 22px ui-monospace,Consolas,monospace;margin-top:2px}.pin{font-size:34px;letter-spacing:.25em;color:var(--accent)}
+button{background:none;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 16px;font:inherit;cursor:pointer}
+label{color:var(--dim);font-size:13px;display:flex;gap:8px;align-items:center}
+</style></head><body>
+<h1>Phone Remote</h1>
+<p>Open the Phone Remote app on your phone, then scan this code or type the address and PIN.</p>
+<img id="qr" alt="QR code">
+<div class="box"><p>PC address</p><div class="big" id="addr">…</div></div>
+<div class="box"><p>PIN</p><div class="big pin" id="pin">····</div></div>
+<button id="np">Make a new PIN</button>
+<label><input type="checkbox" id="auto"> Start with my computer</label>
+<p style="font-size:13px">Closing this window keeps Phone Remote running in the tray.</p>
+<script>
+const $=s=>document.querySelector(s);
+function show(i){ $('#addr').innerHTML=i.addrs.length?i.addrs.join('<br>'):'No network found'; $('#pin').textContent=i.pin; $('#auto').checked=i.autostart; if(i.qr)$('#qr').src=i.qr; else $('#qr').style.display='none'; }
+api.info().then(show);
+$('#np').onclick=()=>api.newPin().then(show);
+$('#auto').onchange=e=>api.autostart(e.target.checked).then(show);
+</script></body></html>

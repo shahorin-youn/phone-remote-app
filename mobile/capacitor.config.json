@@ -1,0 +1,6 @@
+{
+  "appId": "com.phoneremote.app",
+  "appName": "Phone Remote",
+  "webDir": "www",
+  "server": { "androidScheme": "http", "cleartext": true }
+}
