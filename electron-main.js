@@ -5,9 +5,15 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { start, lanIPs } = require('./server');
 
-// Fixes blank white windows caused by GPU/driver problems on some PCs
+// Fixes blank/black windows caused by GPU/driver problems on some PCs.
+// disableHardwareAcceleration() alone is not enough on some Windows setups,
+// so the GPU process and GPU compositing are switched off as well.
 app.disableHardwareAcceleration();
-if (!app.requestSingleInstanceLock()) app.quit();
+app.commandLine.appendSwitch('disable-gpu');
+app.commandLine.appendSwitch('disable-gpu-compositing');
+
+// A second copy must stop completely, not just ask to quit and keep running.
+if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 let win, tray, srv, quitting = false, fellBack = false;
 const pinFile = () => path.join(app.getPath('userData'), 'pin.txt');
@@ -16,7 +22,7 @@ function log(...a) {
     fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + a.join(' ') + '\n'); } catch {}
 }
 function newPin() {
-  const p = String(crypto.randomInt(1000, 9999));
+  const p = String(crypto.randomInt(1000, 10000)); // 1000-9999 inclusive
   fs.mkdirSync(app.getPath('userData'), { recursive: true });
   fs.writeFileSync(pinFile(), p);
   return p;
@@ -47,6 +53,7 @@ function fallback(why) {
 // Detects a window that is blank (nothing drawn) and opens the same page in the browser instead
 async function checkWindow(wc) {
   try {
+    if (wc.isDestroyed()) return;
     const img = await Promise.race([wc.capturePage(), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 3000))]);
     const size = img.getSize();
     if (!size.width) return fallback('empty capture');
@@ -58,14 +65,15 @@ async function checkWindow(wc) {
 }
 
 function showWindow() {
-  if (!win) {
+  if (!win || win.isDestroyed()) {
     win = new BrowserWindow({ width: 400, height: 720, resizable: false, autoHideMenuBar: true, title: 'Phone Remote', backgroundColor: '#14171c',
       icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js') } });
     const wc = win.webContents;
     wc.on('did-finish-load', () => { log('window loaded'); setTimeout(() => checkWindow(wc), 3000); });
     wc.on('render-process-gone', (_e, d) => fallback('renderer gone: ' + d.reason));
     wc.on('console-message', (_e, _l, m) => log('console:', m));
-    wc.on('did-fail-load', (_e, code, desc, url) => {
+    wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return; // ignore sub-frame errors and aborted loads
       fallback('load failed: ' + desc + ' ' + url);
       win.loadURL('data:text/html,' + encodeURIComponent('<body style="font:15px system-ui;padding:20px"><h3>Phone Remote could not load its window</h3><p>' + desc + ' (' + code + ')</p><p>Opening the page in your browser instead.</p></body>'));
     });
