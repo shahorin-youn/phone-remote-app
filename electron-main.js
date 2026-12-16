@@ -5,6 +5,9 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { start, lanIPs } = require('./server');
 
+// Fixes blank white windows caused by GPU/driver problems on some PCs
+app.disableHardwareAcceleration();
+
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let win, tray, srv, quitting = false;
@@ -28,7 +31,7 @@ async function info() {
 
 function showWindow() {
   if (!win) {
-    win = new BrowserWindow({ width: 400, height: 660, resizable: false, autoHideMenuBar: true, title: 'Phone Remote',
+    win = new BrowserWindow({ width: 400, height: 660, resizable: false, autoHideMenuBar: true, title: 'Phone Remote', backgroundColor: '#14171c',
       icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js') } });
     win.loadFile(path.join(__dirname, 'desk', 'index.html'));
     // If the window page can't load, show why instead of a blank window. F12 opens developer tools.
