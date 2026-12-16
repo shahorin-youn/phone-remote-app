@@ -23,7 +23,8 @@ label{color:var(--dim);font-size:13px;display:flex;gap:8px;align-items:center}
 <script>
 const $=s=>document.querySelector(s);
 function show(i){ $('#addr').innerHTML=i.addrs.length?i.addrs.join('<br>'):'No network found'; $('#pin').textContent=i.pin; $('#auto').checked=i.autostart; if(i.qr)$('#qr').src=i.qr; else $('#qr').style.display='none'; }
-api.info().then(show);
+if(!window.api){document.body.insertAdjacentHTML('beforeend','<p style="color:#d9534f">Internal error: the app bridge did not load (preload.js missing).</p>');}
+else api.info().then(show);
 $('#np').onclick=()=>api.newPin().then(show);
 $('#auto').onchange=e=>api.autostart(e.target.checked).then(show);
 </script></body></html>
