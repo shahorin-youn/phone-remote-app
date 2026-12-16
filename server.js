@@ -50,7 +50,18 @@ function listen(server, port, tries = 10) {
   });
 }
 
-async function start({ port = 3000, pin = String(crypto.randomInt(1000, 9999)), admin } = {}) {
+// PIN brute-force protection: 5 wrong PINs from one address = locked out for 60 seconds.
+const MAX_FAILS = 5, LOCK_MS = 60000;
+const fails = new Map(); // ip -> { n, until }
+const isLocked = ip => { const f = fails.get(ip); return !!f && f.until > Date.now(); };
+function recordFail(ip) {
+  const f = fails.get(ip) || { n: 0, until: 0 };
+  f.n++;
+  if (f.n >= MAX_FAILS) { f.n = 0; f.until = Date.now() + LOCK_MS; }
+  fails.set(ip, f);
+}
+
+async function start({ port = 3000, pin = String(crypto.randomInt(1000, 10000)), admin } = {}) {
   // Uses ./public, or this folder if the files were copied flat
   const ROOT = fs.existsSync(path.join(__dirname, 'public', 'index.html')) ? path.join(__dirname, 'public') : __dirname;
   const TYPES = { '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -64,7 +75,8 @@ async function start({ port = 3000, pin = String(crypto.randomInt(1000, 9999)), 
       const hostOk = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
       const o = req.headers.origin;
       if (!admin || !local || !hostOk || (o && o !== 'http://' + req.headers.host)) { res.writeHead(403); return res.end('This page is only available on the PC itself.'); }
-      const json = v => Promise.resolve(v).then(d => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(d)); });
+      const json = v => Promise.resolve(v).then(d => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(d)); })
+        .catch(e => { res.writeHead(500); res.end(String(e && e.message || e)); });
       if (url === '/pc/info') return json(admin.info());
       if (url === '/pc/new-pin' && req.method === 'POST') return json(admin.newPin());
       if (url === '/pc/autostart' && req.method === 'POST') return json(admin.autostart(/[?&]v=1/.test(req.url)));
@@ -73,7 +85,10 @@ async function start({ port = 3000, pin = String(crypto.randomInt(1000, 9999)), 
         res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(data);
       });
     }
-    let name = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
+    // A malformed address like /%E0%A4%A would make decodeURIComponent throw and crash the server
+    let name;
+    try { name = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html'; }
+    catch { res.writeHead(400); return res.end('Bad request'); }
     if (!FILES.has(name)) name = name === 'favicon.ico' ? 'icon.svg' : 'index.html';
     fs.readFile(path.join(ROOT, name), (err, data) => {
       if (err) { res.writeHead(404); return res.end('Not found'); }
@@ -84,13 +99,16 @@ async function start({ port = 3000, pin = String(crypto.randomInt(1000, 9999)), 
 
   const wss = new WebSocketServer({ server });
   let busy = Promise.resolve();
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    const ip = req.socket.remoteAddress || '';
     let authed = false;
+    ws.on('error', () => {});
     ws.on('message', (raw) => {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!authed) {
-        if (m.t === 'auth' && m.pin === pin) { authed = true; ws.send(JSON.stringify({ t: 'ok' })); }
-        else ws.send(JSON.stringify({ t: 'bad' }));
+        if (isLocked(ip)) { ws.send(JSON.stringify({ t: 'bad' })); return ws.close(); }
+        if (m.t === 'auth' && typeof m.pin === 'string' && m.pin === pin) { authed = true; fails.delete(ip); ws.send(JSON.stringify({ t: 'ok' })); }
+        else { recordFail(ip); ws.send(JSON.stringify({ t: 'bad' })); }
         return;
       }
       busy = busy.then(() => handle(m)).catch(e => console.error(e.message));
