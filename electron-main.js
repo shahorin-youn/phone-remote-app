@@ -31,6 +31,14 @@ function showWindow() {
     win = new BrowserWindow({ width: 400, height: 660, resizable: false, autoHideMenuBar: true, title: 'Phone Remote',
       icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js') } });
     win.loadFile(path.join(__dirname, 'desk', 'index.html'));
+    // If the window page can't load, show why instead of a blank window. F12 opens developer tools.
+    win.webContents.on('did-fail-load', (_e, code, desc, url) => {
+      win.loadURL('data:text/html,' + encodeURIComponent(
+        '<body style="font:15px system-ui;padding:20px"><h3>Phone Remote could not load its window</h3>' +
+        '<p>' + desc + ' (' + code + ')</p><p style="word-break:break-all;color:#666">' + url + '</p>' +
+        '<p>The "desk" folder is probably missing from the GitHub repository. Add it, then build again.</p></body>'));
+    });
+    win.webContents.on('before-input-event', (_e, i) => { if (i.type === 'keyDown' && i.key === 'F12') win.webContents.toggleDevTools(); });
     win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } }); // keep running in the tray
   }
   win.show(); win.focus();
