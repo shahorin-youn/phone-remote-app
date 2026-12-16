@@ -50,13 +50,29 @@ function listen(server, port, tries = 10) {
   });
 }
 
-async function start({ port = 3000, pin = String(crypto.randomInt(1000, 9999)) } = {}) {
+async function start({ port = 3000, pin = String(crypto.randomInt(1000, 9999)), admin } = {}) {
   // Uses ./public, or this folder if the files were copied flat
   const ROOT = fs.existsSync(path.join(__dirname, 'public', 'index.html')) ? path.join(__dirname, 'public') : __dirname;
   const TYPES = { '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml' };
   const FILES = new Set(['index.html', 'manifest.json', 'icon.svg']);
 
   const server = http.createServer((req, res) => {
+    // PC-only info page (address, PIN, QR). Refused for any other device or website.
+    if (req.url.split('?')[0].startsWith('/pc')) {
+      const url = req.url.split('?')[0];
+      const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+      const hostOk = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '');
+      const o = req.headers.origin;
+      if (!admin || !local || !hostOk || (o && o !== 'http://' + req.headers.host)) { res.writeHead(403); return res.end('This page is only available on the PC itself.'); }
+      const json = v => Promise.resolve(v).then(d => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(d)); });
+      if (url === '/pc/info') return json(admin.info());
+      if (url === '/pc/new-pin' && req.method === 'POST') return json(admin.newPin());
+      if (url === '/pc/autostart' && req.method === 'POST') return json(admin.autostart(/[?&]v=1/.test(req.url)));
+      return fs.readFile(path.join(__dirname, 'desk', 'index.html'), (err, data) => {
+        if (err) { res.writeHead(404); return res.end('Not found'); }
+        res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(data);
+      });
+    }
     let name = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
     if (!FILES.has(name)) name = name === 'favicon.ico' ? 'icon.svg' : 'index.html';
     fs.readFile(path.join(ROOT, name), (err, data) => {
