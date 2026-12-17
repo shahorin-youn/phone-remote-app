@@ -6,16 +6,6 @@ Two apps:
 - **Phone Remote for PC** (Windows .exe, macOS .dmg, Linux .AppImage): runs in the tray, shows a QR code, the PC address and a PIN.
 - **Phone Remote for phone** (Android .apk): enter the PC address and PIN once; it remembers them.
 
-## Get the installers (no coding needed)
-1. Create a free GitHub account and a new repository. Upload everything in this folder.
-2. Open the **Actions** tab > **Build apps** > **Run workflow**. Wait about 10 minutes.
-3. Open the finished run and download the artifacts: `desktop-windows-latest` (.exe), `desktop-macos-latest` (.dmg), `desktop-ubuntu-latest` (.AppImage) and `PhoneRemote-android-apk`.
-
-## Build on your own computer instead
-- PC app:  `npm install` then `npm run dist`. The installer appears in `dist/`. Test without installing: `npm run desktop`.
-- Android app (needs Android Studio): `cd mobile`, `npm install`, `npm run prep`, `npx cap add android`, `npx cap open android`, then Build > Build APK.
-- Quick test, no install: `npm start` and open the shown address in the phone browser.
-
 ## Use it
 1. Install the PC app and open it. Allow it through the firewall on private networks.
 2. Install the Android app (allow "install unknown apps" for the APK).
